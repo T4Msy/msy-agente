@@ -15,6 +15,7 @@ skill `msy-coordenacao` (saúde dos membros, presenças, atividades, Huginn).
 Consultar pelo agente: `membros` (quem é quem, cargo, nível), `ranking_mensagens`, `mensalidade` (quem pagou
 e quem está pendente no mês), `comissoes` (`todas=true` para quem administra) e `icm` de qualquer membro.
 Ações de diretoria pelo agente, sempre mostrando a mudança e com `confirmado=true` depois do sim:
+- `criar_membro`: cria o acesso de um membro novo (nome, e-mail, cargo). Só diretoria. Mostra a senha provisória uma vez; passe em privado.
 - `gerir_membro`: aprovar cadastro, desativar, reativar, mudar cargo, promover à diretoria ou voltar a membro.
 - `permissoes`: ver e mudar as permissões individuais (dar/tirar as chaves de permissoes.html).
 - `registrar_mensalidade`: marcar paga (pagamento por fora) ou de volta a pendente, por mês.

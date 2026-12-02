@@ -141,6 +141,18 @@ export function startFakeSupabase({ today } = {}) {
 
       const token = String(req.headers.authorization || '').replace(/^Bearer /, '');
       if (!state.access.has(token)) return send(401, { message: 'JWT expired', code: 'PGRST301' });
+      if (url.pathname === '/functions/v1/create-member') {
+        const caller = db.profiles.find((x) => x.id === MEMBRO.id);
+        if (caller?.tier !== 'diretoria') return send(400, { error: 'Sem permissão.' });
+        if (!body.email || !body.password || !body.name) return send(400, { error: 'Email, senha e nome são obrigatórios.' });
+        if (body.password.length < 6) return send(400, { error: 'A senha precisa ter ao menos 6 caracteres.' });
+        state.createdMembers = state.createdMembers || [];
+        if (state.createdMembers.some((x) => x.email === body.email)) return send(400, { error: 'A user with this email address has already been registered' });
+        const id = `00000000-0000-4000-8000-0000000000${String(70 + state.createdMembers.length)}`;
+        state.createdMembers.push({ id, ...body });
+        db.profiles.push({ id, name: body.name, role: body.role || 'Membro', tier: 'membro', status: 'ativo' });
+        return send(200, { success: true, userId: id, name: body.name });
+      }
       if (url.pathname === '/api/whatsapp') {
         if (!state.botAllowed) return send(403, { erro: 'Você não tem acesso ao bot.' });
         if (req.method === 'GET' && url.searchParams.get('r') === 'saude') return send(200, { conectado: true, filaPendente: 0 });
