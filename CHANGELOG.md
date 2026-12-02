@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0 · 02/12/2026
+
+Criar membro pelo agente:
+- `criar_membro`: faz o mesmo que o botão "Adicionar membro" do painel administrativo (admin.html). Chama a função `create-member` do portal com a sessão do membro; a função só aceita diretoria, cria o login com e-mail confirmado e o perfil ativo, nível membro, com o cargo dado (padrão "Membro").
+- A senha provisória é gerada pelo agente (12 caracteres, sem letras parecidas) e mostrada uma só vez, para a diretoria passar em privado. O agente continua sem receber senha escolhida por pessoa. Para promover depois, `gerir_membro`.
+- Cliente: `edgeFn(nome, corpo)` para chamar Edge Functions com a mesma sessão.
+
 ## 0.16.0 · 26/11/2026
 
 Atividades da Ordem com as mesmas ações da tela atividades.html:

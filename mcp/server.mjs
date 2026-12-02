@@ -1134,6 +1134,26 @@ export function buildTools(portal, client, { remote = false } = {}) {
       },
     },
     {
+      name: 'criar_membro',
+      description: 'Como o botão "Adicionar membro" do painel administrativo (admin.html): cria o acesso de um membro novo (e-mail já confirmado, perfil ativo, nível membro) com o cargo dado. Só a diretoria. O agente gera uma senha provisória e a mostra uma vez: passe ao membro por canal privado e peça para trocar no primeiro acesso. Para promover depois, use gerir_membro. Só envie confirmado=true depois do sim.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          nome: { type: 'string', description: 'Nome do membro.' },
+          email: { type: 'string', description: 'E-mail de login.' },
+          cargo: { type: 'string', maxLength: 80, description: 'Cargo (padrão: Membro).' },
+          confirmado: { type: 'boolean' },
+        },
+        required: ['nome', 'email', 'confirmado'],
+      },
+      annotations: { title: 'Criar membro', ...WRITE },
+      run: async (a) => {
+        if (a.confirmado !== true) return { text: 'Não criei nada: mostre nome, e-mail e cargo e chame de novo com confirmado=true depois do sim.', isError: true };
+        const r = await diretoria.createMember(a);
+        return `${r.nome} criado como "${r.cargo}" (${r.email}). Senha provisória: ${r.senhaProvisoria} (mostrada só agora; passe em privado e peça para trocar no primeiro acesso).`;
+      },
+    },
+    {
       name: 'permissoes',
       description: 'Permissões individuais (permissoes.html). Sem dar/tirar, mostra as do membro (as próprias, ou de qualquer um para a diretoria). Com dar/tirar, muda: só a diretoria e nunca na própria conta. Só envie confirmado=true depois do sim quando for mudar.',
       inputSchema: {

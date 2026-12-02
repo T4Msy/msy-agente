@@ -93,3 +93,19 @@ test('comissão: lê a versão, paga o participante pelo nome e respeita o porta
     await assert.rejects(d.commissionAction({ id, acao: 'pagar', membro: 'zé' }), /Participantes: Ana Front/);
   } finally { fake.state.commissionAdmin = false; }
 });
+
+test('criar membro: só diretoria; gera senha provisória e cria perfil ativo', async () => {
+  await assert.rejects(as().createMember({ nome: 'Lucas', email: 'lucas@exemplo.com' }), /só da diretoria/);
+  await assert.rejects(as({ diretoria: true }).createMember({ nome: '', email: 'lucas@exemplo.com' }), /nome/);
+  await assert.rejects(as({ diretoria: true }).createMember({ nome: 'Lucas', email: 'sem-arroba' }), /E-mail inválido/);
+  const r = await as({ diretoria: true }).createMember({ nome: 'Lucas', email: ' Lucas@Exemplo.com ', cargo: 'Gestor de Eventos' });
+  assert.equal(r.email, 'lucas@exemplo.com');
+  assert.equal(r.cargo, 'Gestor de Eventos');
+  assert.match(r.senhaProvisoria, /^[A-Za-z0-9]{12}$/);
+  const criado = fake.state.createdMembers.at(-1);
+  assert.equal(criado.password, r.senhaProvisoria);
+  const perfil = fake.db.profiles.find((p) => p.id === r.id);
+  assert.equal(perfil.status, 'ativo');
+  assert.equal(perfil.tier, 'membro');
+  await assert.rejects(as({ diretoria: true }).createMember({ nome: 'Lucas', email: 'lucas@exemplo.com' }), /already been registered/);
+});
