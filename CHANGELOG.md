@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.2 · 04/12/2026
+
+- Tela do conector: respostas de gateway não exibem mais erros de JSON. Se o login estiver temporariamente indisponível, a página orienta a tentar novamente.
+
 ## 0.17.1 · 04/12/2026
 
 - MCP remoto: login do Meta Muse pelo callback HTTPS exato, sem mudar a autenticação nem as permissões do membro.
