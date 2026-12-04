@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.1 · 04/12/2026
+
+- MCP remoto: login do Meta Muse pelo callback HTTPS exato, sem mudar a autenticação nem as permissões do membro.
+
 ## 0.17.0 · 02/12/2026
 
 Criar membro pelo agente:

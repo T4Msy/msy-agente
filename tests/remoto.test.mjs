@@ -17,28 +17,29 @@ after(async () => { remote.server.close(); await fake.close(); });
 const verifier = crypto.randomBytes(40).toString('base64url');
 const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
 const CLAUDE_CB = 'https://claude.ai/api/mcp/auth_callback';
+const MUSE_CB = 'https://agent.meta.ai/api/hatch/oauth/callback';
 const form = (o) => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o).toString() });
 const jpost = (o, headers = {}) => ({ method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(o) });
 
-async function register(uris = [CLAUDE_CB]) {
-  const r = await fetch(`${base}/register`, jpost({ client_name: 'Claude', redirect_uris: uris }));
+async function register(uris = [CLAUDE_CB], name = 'Claude') {
+  const r = await fetch(`${base}/register`, jpost({ client_name: name, redirect_uris: uris }));
   return { status: r.status, body: await r.json() };
 }
-async function fullLogin() {
-  const { body: client } = await register();
-  const auth = await fetch(`${base}/authorize?${new URLSearchParams({ response_type: 'code', client_id: client.client_id, redirect_uri: CLAUDE_CB, code_challenge: challenge, code_challenge_method: 'S256', state: 'xyz' })}`, { redirect: 'manual' });
+async function fullLogin(callback = CLAUDE_CB, name = 'Claude') {
+  const { body: client } = await register([callback], name);
+  const auth = await fetch(`${base}/authorize?${new URLSearchParams({ response_type: 'code', client_id: client.client_id, redirect_uri: callback, code_challenge: challenge, code_challenge_method: 'S256', state: 'xyz' })}`, { redirect: 'manual' });
   assert.equal(auth.status, 302);
   const loc = auth.headers.get('location');
   assert.match(loc, /\/conectar#pedido=/);
   const pedido = new URLSearchParams(new URL(loc).hash.slice(1)).get('pedido');
   // o que a página conectar.js faz: mostra o app, entra no Supabase e aprova
   const info = await (await fetch(`${base}/conectar/pedido?pedido=${encodeURIComponent(pedido)}`)).json();
-  assert.equal(info.app, 'Claude');
-  assert.equal(info.destino, 'claude.ai');
+  assert.equal(info.app, name);
+  assert.equal(info.destino, new URL(callback).host);
   const login = await (await fetch(`${info.supabaseUrl}/auth/v1/token?grant_type=password`, jpost({ email: MEMBRO.email, password: MEMBRO.password }, { apikey: info.anonKey }))).json();
   const ok = await (await fetch(`${base}/conectar/aprovar`, jpost({ pedido, refresh_token: login.refresh_token }))).json();
   const back = new URL(ok.redirect);
-  assert.equal(back.origin + back.pathname, CLAUDE_CB);
+  assert.equal(back.origin + back.pathname, callback);
   assert.equal(back.searchParams.get('state'), 'xyz');
   return { client, code: back.searchParams.get('code'), browserRt: login.refresh_token };
 }
@@ -60,6 +61,38 @@ test('registro aceita Claude, ChatGPT e localhost; recusa outros sites', async (
   assert.equal(evil.status, 400);
   assert.equal(evil.body.error, 'invalid_redirect_uri');
   assert.ok(!redirectAllowed('http://claude.ai/cb') && !redirectAllowed('https://claude.ai.evil.com/cb') && redirectAllowed('https://claude.ai/x'));
+});
+
+test('Muse registra somente o callback exato', async () => {
+  const muse = await register([MUSE_CB], 'Muse');
+  assert.equal(muse.status, 201);
+  assert.deepEqual(muse.body.redirect_uris, [MUSE_CB]);
+  for (const uri of [
+    'http://agent.meta.ai/api/hatch/oauth/callback',
+    'https://agent.meta.ai/outro',
+    'https://outro.agent.meta.ai/api/hatch/oauth/callback',
+    MUSE_CB + '/',
+    MUSE_CB + '?extra=1',
+    MUSE_CB + '#fragmento',
+  ]) {
+    const result = await register([uri], 'Muse');
+    assert.equal(result.status, 400, uri);
+    assert.equal(result.body.error, 'invalid_redirect_uri', uri);
+  }
+});
+
+test('Muse usa PKCE e recebe a sessão do membro pelo callback registrado', async () => {
+  const { client, code } = await fullLogin(MUSE_CB, 'Muse');
+  const token = await fetch(`${base}/token`, form({
+    grant_type: 'authorization_code', code, code_verifier: verifier, client_id: client.client_id, redirect_uri: MUSE_CB,
+  }));
+  assert.equal(token.status, 200);
+  const { access_token: tokenDoMembro } = await token.json();
+  const response = await fetch(`${base}/mcp`, jpost({
+    jsonrpc: '2.0', id: 1, method: 'tools/list',
+  }, { authorization: `Bearer ${tokenDoMembro}` }));
+  assert.equal(response.status, 200);
+  assert.ok((await response.json()).result.tools.some((tool) => tool.name === 'minhas_tarefas'));
 });
 
 test('autorização exige PKCE S256 e redirect registrado', async () => {
